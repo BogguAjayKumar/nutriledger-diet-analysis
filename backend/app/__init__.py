@@ -1,0 +1,1 @@
+"""Diet Analysis backend package."""
