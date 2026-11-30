@@ -1,14 +1,14 @@
 """Nutrition calculation, auto-tagging, natural-language parsing, and Open Food Facts search."""
 
 from difflib import SequenceMatcher
-from pathlib import Path
 import re
 import sqlite3
 import httpx
+from ..database import DATA_DIR
 from ..models import FoodItem
 from ..schemas import FoodEstimateResponse, NutrientProfile, OpenFoodFactsItem, ParsedMealCandidate
 
-OFF_LOCAL_DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "openfoodfacts_local.db"
+OFF_LOCAL_DB_PATH = DATA_DIR / "openfoodfacts_local.db"
 
 FOOD_GROUP_KEYWORDS: dict[str, tuple[str, ...]] = {
     "Protein & Dairy": (

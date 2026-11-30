@@ -1,8 +1,10 @@
 """Initial reference food catalog, starter saved meal templates, and default targets (no mock logs)."""
 
 from sqlalchemy.orm import Session
+from .database import RESOURCES_DIR
 from .models import DailyTarget, FoodItem, SavedMeal, SavedMealItem
 from .seed_catalog import SEED_FOODS
+from .services.csv_datasets import ingest_indian_1014_csv, ingest_packaged_india_csv
 
 
 def seed_database(db: Session) -> None:
@@ -31,6 +33,17 @@ def seed_database(db: Session) -> None:
                 changed = True
     if changed:
         db.commit()
+
+    dataset_dir = RESOURCES_DIR / "dataset"
+    if dataset_dir.exists():
+        has_indian_1014 = db.query(FoodItem.id).filter(FoodItem.source == "indian_1014").first()
+        has_pkg_india = db.query(FoodItem.id).filter(FoodItem.source == "packaged_india").first()
+        if not has_indian_1014 or not has_pkg_india:
+            existing_keys = {(f.name.lower(), f.source) for f in db.query(FoodItem.name, FoodItem.source).all()}
+            if not has_indian_1014:
+                ingest_indian_1014_csv(db, dataset_dir, existing_keys)
+            if not has_pkg_india:
+                ingest_packaged_india_csv(db, dataset_dir, existing_keys)
 
     food_by_name = {f.name: f for f in db.query(FoodItem).all()}
 

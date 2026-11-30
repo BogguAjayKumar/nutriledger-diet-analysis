@@ -1,11 +1,12 @@
 """FastAPI application entry point."""
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import socket
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from .database import Base, SessionLocal, UPLOADS_DIR, engine
+from .database import Base, RESOURCES_DIR, SessionLocal, UPLOADS_DIR, engine
 from .routers import analytics, foods, logs, targets
 from .seed import seed_database
 
@@ -42,13 +43,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -64,3 +60,24 @@ app.include_router(analytics.router)
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "app": "NutriLedger"}
+
+
+def _get_lan_ip() -> str:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            return str(s.getsockname()[0])
+    except Exception:
+        return "127.0.0.1"
+
+
+@app.get("/api/network-info")
+def network_info(request: Request):
+    lan_ip = _get_lan_ip()
+    port = request.url.port or 8000
+    return {"lan_ip": lan_ip, "port": port, "mobile_url": f"http://{lan_ip}:{port}"}
+
+
+FRONTEND_DIST = RESOURCES_DIR / "frontend" / "dist"
+if FRONTEND_DIST.exists():
+    app.mount("/", StaticFiles(directory=str(FRONTEND_DIST), html=True), name="frontend")

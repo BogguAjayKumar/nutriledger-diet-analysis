@@ -1,11 +1,22 @@
-"""SQLite database configuration and session dependency."""
+"""SQLite database configuration, portable data paths, and session dependency."""
 
+import os
 from pathlib import Path
+import sys
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+RESOURCES_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR.parent))
+
+if os.environ.get("NUTRILEDGER_DATA_DIR"):
+    DATA_DIR = Path(os.environ["NUTRILEDGER_DATA_DIR"])
+elif IS_FROZEN:
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "NutriLedger" / "data"
+else:
+    DATA_DIR = BASE_DIR / "data"
+
 UPLOADS_DIR = DATA_DIR / "uploads"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)

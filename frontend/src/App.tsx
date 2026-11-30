@@ -166,7 +166,7 @@ export function App() {
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
           {activeTab === 'dashboard' &&
             (loadingDash || !dashboard ? (
               <div className="py-16 text-center text-sm text-slate-400">Loading dashboard...</div>
@@ -198,13 +198,43 @@ export function App() {
         </main>
       </div>
 
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-md lg:hidden">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          const shortLabel =
+            item.id === 'dashboard'
+              ? 'Today'
+              : item.id === 'ledger'
+                ? 'Log'
+                : item.id === 'library'
+                  ? 'Foods'
+                  : item.id === 'targets'
+                    ? 'Goals'
+                    : 'Reports';
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[11px] font-medium transition ${
+                active ? 'text-emerald-700' : 'text-slate-500'
+              }`}
+            >
+              <Icon className={`h-5 w-5 ${active ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <span>{shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       {/* Floating "Add Meal I Just Had" Icon Button (always accessible from any page/scroll) */}
       <button
         type="button"
         onClick={openNewLogModal}
         title="Add meal I just had"
         aria-label="Add meal I just had"
-        className="no-print fixed right-6 bottom-6 z-40 flex items-center gap-2.5 rounded-full bg-emerald-600 px-5 py-3.5 text-sm font-semibold text-white shadow-xl ring-4 ring-emerald-500/20 transition hover:scale-105 hover:bg-emerald-500 active:scale-95"
+        className="no-print fixed right-4 bottom-20 z-40 flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-xl ring-4 ring-emerald-500/20 transition hover:scale-105 hover:bg-emerald-500 active:scale-95 lg:right-6 lg:bottom-6 lg:px-5 lg:py-3.5"
       >
         <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
           <UtensilsCrossed className="h-3.5 w-3.5" />

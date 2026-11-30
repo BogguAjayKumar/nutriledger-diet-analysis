@@ -74,7 +74,25 @@
 
 ---
 
-## Getting Started
+## PC Desktop App & Mobile PWA
+
+### Windows Desktop App (`NutriLedger.exe`)
+Download **`NutriLedger-v1.0.0-win64.zip`** (or **`NutriLedger.exe`**) from the [Releases](https://github.com/BogguAjayKumar/nutriledger-diet-analysis/releases) page and double-click `NutriLedger.exe` — no Python or Node installation required. It comes pre-bundled with **2,010+ foods** and saves your personal meal logs locally in `%LOCALAPPDATA%\NutriLedger\data`.
+
+To build `NutriLedger.exe` yourself from source:
+```powershell
+powershell -ExecutionPolicy Bypass -File build_app.ps1
+```
+
+### Mobile App (Android & iOS PWA)
+NutriLedger includes a responsive mobile bottom navigation bar, mobile bottom-sheet meal logger, and full **Progressive Web App (PWA)** manifest & service worker:
+1. Run NutriLedger on your PC (`NutriLedger.exe` or `uvicorn`).
+2. Open **Daily Goals** inside the app to copy your **Mobile Wi-Fi URL** (e.g., `http://192.168.x.x:8765`).
+3. Open that URL on your phone (on the same Wi-Fi) and tap **Add to Home Screen / Install App**.
+
+---
+
+## Getting Started (Development)
 
 ### 1. Backend Setup
 ```bash
