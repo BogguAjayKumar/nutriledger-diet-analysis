@@ -1,6 +1,6 @@
-# NutriLedger — Daily Diet & Nutrition Analytics
+# NutriLedger — Daily Diet Tracking & Nutrition Analytics
 
-**NutriLedger** is a full-stack daily diet tracking and nutrition analytics web application.  it lets you log every meal effortlessly, auto-categorize food groups and nutritional tags, monitor daily calorie/macro/micronutrient limits with live alerts, and analyze weekly and monthly nutrition trends.
+**NutriLedger** is a full-stack daily diet tracking and nutrition analytics web application. It lets you log every meal effortlessly, auto-categorize food groups and nutritional tags, monitor daily calorie/macro/micronutrient limits with live alerts, and analyze weekly and monthly nutrition trends.
 
 ---
 
@@ -26,7 +26,7 @@
   - Optional 14 GB Open Food Facts TSV (`en.openfoodfacts.org.products.csv`) streamed into a local **SQLite FTS5** search index (`3,437,528` products) for instant offline lookup.
 - **Auto-Calculated Custom Foods:** Enter a custom food's ingredients (e.g., `Milk (410ml), banana(2), peanut butter (1tsp), channa (handful), groundnuts(handful), jaggery`) to automatically compute all nutrients, serving grams, and a generated **Food Outcome**.
 
-### 4. Zoho-Style Ledger, Goals & Reports
+### 4. Food Log, Goals & Reports
 - **Food Log (`Meal Ledger`):** Filter by date range, meal slot, source (`Homemade`, `Eating Out`, `Packaged`), food group, or search text; duplicate to today, edit, attach meal photos, or export CSV.
 - **Daily Goals (`Targets & Budgets`):** Presets (*Maintenance*, *Fat Loss*, *Muscle Gain*, *Low Carb*) and customizable daily limits/goals with policy alerts.
 - **Reports (`Analytics & Reports`):** 7D/14D/30D/custom date analytics, nutrient gap insights, top calorie/fat contributors, **CSV export**, and **Print / Save PDF** view.
