@@ -1,6 +1,6 @@
-# NutriLedger — Zoho Expense-Style Daily Diet & Nutrition Analytics
+# NutriLedger — Daily Diet & Nutrition Analytics
 
-**NutriLedger** is a full-stack daily diet tracking and nutrition analytics web application modeled after the workflow of **Zoho Expense**. Instead of tracking financial expenses and budgets, it lets you log every meal effortlessly, auto-categorize food groups and nutritional tags, monitor daily calorie/macro/micronutrient limits with live alerts, and analyze weekly and monthly nutrition trends.
+**NutriLedger** is a full-stack daily diet tracking and nutrition analytics web application.  it lets you log every meal effortlessly, auto-categorize food groups and nutritional tags, monitor daily calorie/macro/micronutrient limits with live alerts, and analyze weekly and monthly nutrition trends.
 
 ---
 
