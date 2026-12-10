@@ -1,3 +1,4 @@
+import { offlineApi } from './offline/offlineApi';
 import type {
   AnalyticsReport,
   DailyTarget,
@@ -13,6 +14,11 @@ import type {
   SourceTag,
   WeightLog,
 } from './types';
+
+export function isNativeOfflineMode(): boolean {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.()) || import.meta.env.VITE_OFFLINE_MODE === 'true';
+}
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -42,15 +48,46 @@ export function todayISO(): string {
 
 export const api = {
   getDashboard: (logDate: string) =>
-    request<DashboardSummary>(`/api/analytics/dashboard?log_date=${encodeURIComponent(logDate)}`),
+    isNativeOfflineMode()
+      ? offlineApi.getDashboard(logDate)
+      : request<DashboardSummary>(`/api/analytics/dashboard?log_date=${encodeURIComponent(logDate)}`),
 
   getReports: (startDate: string, endDate: string) =>
-    request<AnalyticsReport>(
-      `/api/analytics/reports?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`
-    ),
+    isNativeOfflineMode()
+      ? offlineApi.getReports(startDate, endDate)
+      : request<AnalyticsReport>(
+          `/api/analytics/reports?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`
+        ),
 
   exportCsvUrl: (startDate: string, endDate: string) =>
     `/api/analytics/export.csv?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`,
+
+  downloadCsv: async (startDate: string, endDate: string) => {
+    if (!isNativeOfflineMode()) {
+      window.location.href = api.exportCsvUrl(startDate, endDate);
+      return;
+    }
+    const csv = await offlineApi.getCsvContent(startDate, endDate);
+    const filename = `diet-report-${startDate}-to-${endDate}.csv`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const file = new File([blob], filename, { type: 'text/csv' });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ title: filename, files: [file] });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: filename, text: csv });
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 
   listLogs: (params: {
     start_date?: string;
@@ -60,6 +97,7 @@ export const api = {
     food_group?: string;
     q?: string;
   }) => {
+    if (isNativeOfflineMode()) return offlineApi.listLogs(params);
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
       if (v) qs.set(k, v);
@@ -88,31 +126,43 @@ export const api = {
     notes?: string;
     photo_url?: string | null;
   }) =>
-    request<MealLog>('/api/logs', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.createLog(payload)
+      : request<MealLog>('/api/logs', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
 
   updateLog: (id: number, payload: Partial<MealLog>) =>
-    request<MealLog>(`/api/logs/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.updateLog(id, payload)
+      : request<MealLog>(`/api/logs/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
 
   duplicateLog: (id: number, targetDate: string) =>
-    request<MealLog>(`/api/logs/${id}/duplicate?target_date=${encodeURIComponent(targetDate)}`, {
-      method: 'POST',
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.duplicateLog(id, targetDate)
+      : request<MealLog>(`/api/logs/${id}/duplicate?target_date=${encodeURIComponent(targetDate)}`, {
+          method: 'POST',
+        }),
 
-  deleteLog: (id: number) => request<void>(`/api/logs/${id}`, { method: 'DELETE' }),
+  deleteLog: (id: number) =>
+    isNativeOfflineMode()
+      ? offlineApi.deleteLog(id)
+      : request<void>(`/api/logs/${id}`, { method: 'DELETE' }),
 
   parseMealText: (text: string, meal_slot: MealSlot, source_tag: SourceTag) =>
-    request<ParsedMealCandidate[]>('/api/logs/parse', {
-      method: 'POST',
-      body: JSON.stringify({ text, meal_slot, source_tag }),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.parseMealText(text)
+      : request<ParsedMealCandidate[]>('/api/logs/parse', {
+          method: 'POST',
+          body: JSON.stringify({ text, meal_slot, source_tag }),
+        }),
 
   uploadPhoto: async (file: File) => {
+    if (isNativeOfflineMode()) return offlineApi.uploadPhoto(file);
     const fd = new FormData();
     fd.append('file', file);
     return request<{ photo_url: string }>('/api/uploads/photo', {
@@ -122,18 +172,23 @@ export const api = {
   },
 
   addWater: (log_date: string, amount_ml: number) =>
-    request('/api/water', {
-      method: 'POST',
-      body: JSON.stringify({ log_date, amount_ml }),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.addWater(log_date, amount_ml)
+      : request('/api/water', {
+          method: 'POST',
+          body: JSON.stringify({ log_date, amount_ml }),
+        }),
 
   upsertWeight: (log_date: string, weight_kg: number, notes?: string) =>
-    request<WeightLog>('/api/weight', {
-      method: 'POST',
-      body: JSON.stringify({ log_date, weight_kg, notes }),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.upsertWeight(log_date, weight_kg, notes)
+      : request<WeightLog>('/api/weight', {
+          method: 'POST',
+          body: JSON.stringify({ log_date, weight_kg, notes }),
+        }),
 
-  listWeightLogs: () => request<WeightLog[]>('/api/weight'),
+  listWeightLogs: () =>
+    isNativeOfflineMode() ? offlineApi.listWeightLogs() : request<WeightLog[]>('/api/weight'),
 
   listFoods: (params?: {
     q?: string;
@@ -143,6 +198,7 @@ export const api = {
     favorites_only?: boolean;
     limit?: number;
   }) => {
+    if (isNativeOfflineMode()) return offlineApi.listFoods(params);
     const qs = new URLSearchParams();
     if (params?.q) qs.set('q', params.q);
     if (params?.category) qs.set('category', params.category);
@@ -153,32 +209,47 @@ export const api = {
     return request<FoodItem[]>(`/api/foods?${qs.toString()}`);
   },
 
-  getFoodStats: () => request<FoodDatasetStats>('/api/foods/stats'),
+  getFoodStats: () =>
+    isNativeOfflineMode()
+      ? offlineApi.getFoodStats()
+      : request<FoodDatasetStats>('/api/foods/stats'),
 
   searchOpenFoodFacts: (q: string) =>
-    request<OpenFoodFactsItem[]>(`/api/foods/openfoodfacts?q=${encodeURIComponent(q)}`),
+    isNativeOfflineMode()
+      ? offlineApi.searchOpenFoodFacts(q)
+      : request<OpenFoodFactsItem[]>(`/api/foods/openfoodfacts?q=${encodeURIComponent(q)}`),
 
   createFood: (payload: Omit<FoodItem, 'id' | 'created_at'>) =>
-    request<FoodItem>('/api/foods', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.createFood(payload)
+      : request<FoodItem>('/api/foods', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
 
   estimateFood: (payload: { name: string; ingredients_text: string; category?: string }) =>
-    request<FoodEstimateResponse>('/api/foods/estimate', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.estimateFood(payload)
+      : request<FoodEstimateResponse>('/api/foods/estimate', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
 
   updateFood: (id: number, payload: Partial<FoodItem>) =>
-    request<FoodItem>(`/api/foods/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.updateFood(id, payload)
+      : request<FoodItem>(`/api/foods/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        }),
 
-  deleteFood: (id: number) => request<void>(`/api/foods/${id}`, { method: 'DELETE' }),
+  deleteFood: (id: number) =>
+    isNativeOfflineMode()
+      ? offlineApi.deleteFood(id)
+      : request<void>(`/api/foods/${id}`, { method: 'DELETE' }),
 
-  listSavedMeals: () => request<SavedMeal[]>('/api/saved-meals'),
+  listSavedMeals: () =>
+    isNativeOfflineMode() ? offlineApi.listSavedMeals() : request<SavedMeal[]>('/api/saved-meals'),
 
   createSavedMeal: (payload: {
     name: string;
@@ -187,37 +258,54 @@ export const api = {
     notes?: string;
     items: { food_item_id: number; servings: number }[];
   }) =>
-    request<SavedMeal>('/api/saved-meals', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.createSavedMeal(payload)
+      : request<SavedMeal>('/api/saved-meals', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
 
   logSavedMeal: (
     mealId: number,
     payload: { log_date: string; meal_slot?: MealSlot; source_tag?: SourceTag; multiplier?: number }
   ) =>
-    request<MealLog[]>(`/api/saved-meals/${mealId}/log`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.logSavedMeal(mealId, payload)
+      : request<MealLog[]>(`/api/saved-meals/${mealId}/log`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
 
   deleteSavedMeal: (mealId: number) =>
-    request<void>(`/api/saved-meals/${mealId}`, { method: 'DELETE' }),
+    isNativeOfflineMode()
+      ? offlineApi.deleteSavedMeal(mealId)
+      : request<void>(`/api/saved-meals/${mealId}`, { method: 'DELETE' }),
 
-  getTargets: () => request<DailyTarget>('/api/targets'),
+  getTargets: () =>
+    isNativeOfflineMode() ? offlineApi.getTargets() : request<DailyTarget>('/api/targets'),
 
-  getTargetPresets: () => request<Record<string, Omit<DailyTarget, 'id' | 'preset_name' | 'updated_at'>>>('/api/targets/presets'),
+  getTargetPresets: () =>
+    isNativeOfflineMode()
+      ? offlineApi.getTargetPresets()
+      : request<Record<string, Omit<DailyTarget, 'id' | 'preset_name' | 'updated_at'>>>('/api/targets/presets'),
 
   updateTargets: (payload: Omit<DailyTarget, 'id' | 'updated_at'>) =>
-    request<DailyTarget>('/api/targets', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.updateTargets(payload)
+      : request<DailyTarget>('/api/targets', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }),
 
   applyTargetPreset: (presetName: string) =>
-    request<DailyTarget>(`/api/targets/preset/${encodeURIComponent(presetName)}`, {
-      method: 'POST',
-    }),
+    isNativeOfflineMode()
+      ? offlineApi.applyTargetPreset(presetName)
+      : request<DailyTarget>(`/api/targets/preset/${encodeURIComponent(presetName)}`, {
+          method: 'POST',
+        }),
 
-  clearAllLogs: () => request('/api/admin/clear-logs', { method: 'POST' }),
+  clearAllLogs: () =>
+    isNativeOfflineMode()
+      ? offlineApi.clearAllLogs()
+      : request('/api/admin/clear-logs', { method: 'POST' }),
 };

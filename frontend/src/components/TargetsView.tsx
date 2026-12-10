@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
-import { api } from '../api';
+import { api, isNativeOfflineMode } from '../api';
 import type { DailyTarget } from '../types';
 
 interface Props {
@@ -37,15 +37,19 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
   const [mobileUrl, setMobileUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
+  const nativeMode = isNativeOfflineMode();
+
   useEffect(() => {
     api.getTargets().then(setTarget);
-    fetch('/api/network-info')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.mobile_url) setMobileUrl(d.mobile_url);
-      })
-      .catch(() => {});
-  }, []);
+    if (!nativeMode) {
+      fetch('/api/network-info')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.mobile_url) setMobileUrl(d.mobile_url);
+        })
+        .catch(() => {});
+    }
+  }, [nativeMode]);
 
   if (!target) {
     return <div className="py-12 text-center text-sm text-slate-400">Loading targets...</div>;
@@ -197,36 +201,38 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
         </div>
       </form>
 
-      {/* Mobile & PWA Access */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
-        <div className="space-y-1">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Smartphone className="h-4 w-4 text-emerald-600" />
-            Use on Mobile (Android &amp; iOS PWA)
-          </h3>
-          <p className="text-xs text-slate-600">
-            Open this URL in your phone&apos;s browser on the same Wi-Fi, then tap{' '}
-            <strong>Add to Home Screen</strong> / <strong>Install App</strong> to use NutriLedger as a mobile app.
-          </p>
+      {/* Mobile & PWA Access (hidden inside standalone native app) */}
+      {!nativeMode && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+          <div className="space-y-1">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Smartphone className="h-4 w-4 text-emerald-600" />
+              Use on Mobile (Android &amp; iOS PWA)
+            </h3>
+            <p className="text-xs text-slate-600">
+              Open this URL in your phone&apos;s browser on the same Wi-Fi, then tap{' '}
+              <strong>Add to Home Screen</strong> / <strong>Install App</strong> to use NutriLedger as a mobile app.
+            </p>
+            {mobileUrl && (
+              <div className="pt-1 font-mono text-xs font-semibold text-emerald-800">{mobileUrl}</div>
+            )}
+          </div>
           {mobileUrl && (
-            <div className="pt-1 font-mono text-xs font-semibold text-emerald-800">{mobileUrl}</div>
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(mobileUrl);
+                setCopiedUrl(true);
+                setTimeout(() => setCopiedUrl(false), 2000);
+              }}
+              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {copiedUrl ? 'Copied!' : 'Copy Mobile URL'}
+            </button>
           )}
         </div>
-        {mobileUrl && (
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(mobileUrl);
-              setCopiedUrl(true);
-              setTimeout(() => setCopiedUrl(false), 2000);
-            }}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            {copiedUrl ? 'Copied!' : 'Copy Mobile URL'}
-          </button>
-        )}
-      </div>
+      )}
 
       {/* Workspace Data Management */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">

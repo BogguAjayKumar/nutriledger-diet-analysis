@@ -36,6 +36,7 @@
 ## Tech Stack
 - **Backend:** Python 3.12, FastAPI, SQLAlchemy, SQLite (+ SQLite FTS5 for global product search), PyMuPDF (`pymupdf`), HTTPX, Pytest
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Recharts, Lucide Icons
+- **Android Mobile App:** Capacitor 9 (`com.nutriledger.app`) with offline nutrition parser, local storage, and bundled food catalog
 
 ---
 
@@ -56,12 +57,16 @@
 │   │   └── test_api.py          # Pytest integration suite
 │   └── requirements.txt
 ├── frontend/
+│   ├── android/                 # Capacitor Android Studio project
+│   ├── public/data/foods.json   # Bundled offline food catalog for Android APK
 │   ├── src/
 │   │   ├── App.tsx              # Sidebar shell & floating + Add Meal button
-│   │   ├── api.ts               # Typed API client
+│   │   ├── api.ts               # Typed API client (auto-switches to offline mode on Android)
 │   │   ├── types.ts             # TypeScript interfaces
+│   │   ├── offline/             # Client-side nutrition parser, analytics & storage engine
 │   │   └── components/          # Dashboard, CustomFoodMixBuilder, QuickLogModal,
 │   │                            # MealLedgerView, FoodLibraryView, TargetsView, AnalyticsView
+│   ├── capacitor.config.ts
 │   ├── package.json
 │   └── vite.config.ts
 ├── dataset/
@@ -74,7 +79,21 @@
 
 ---
 
-## PC Desktop App & Mobile PWA
+## Android App, PC Desktop App & Mobile PWA
+
+### Android App (`NutriLedger-v1.1.0-android.apk`)
+Download **`NutriLedger-v1.1.0-android.apk`** from the [Releases](https://github.com/BogguAjayKumar/nutriledger-diet-analysis/releases) page and install it directly on your Android device — **works completely offline** with the bundled **2,010+ foods** catalog, natural-language meal parser, custom food mix builder, analytics, and CSV export (no PC server required).
+
+To build the Android APK yourself from source:
+```powershell
+cd frontend
+npm install
+npm run build
+npx cap sync android
+# Open frontend/android in Android Studio (Build > Build APK(s)), or via CLI:
+cd android
+.\gradlew.bat assembleDebug
+```
 
 ### Windows Desktop App (`NutriLedger.exe`)
 Download **`NutriLedger-v1.0.0-win64.zip`** (or **`NutriLedger.exe`**) from the [Releases](https://github.com/BogguAjayKumar/nutriledger-diet-analysis/releases) page and double-click `NutriLedger.exe` — no Python or Node installation required. It comes pre-bundled with **2,010+ foods** and saves your personal meal logs locally in `%LOCALAPPDATA%\NutriLedger\data`.

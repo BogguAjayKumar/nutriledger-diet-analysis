@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NutriLedger</string>
+    <string name="title_activity_main">NutriLedger</string>
+    <string name="package_name">com.nutriledger.app</string>
+    <string name="custom_url_scheme">com.nutriledger.app</string>
+</resources>

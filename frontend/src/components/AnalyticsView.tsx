@@ -87,13 +87,14 @@ export const AnalyticsView: React.FC<Props> = ({ refreshKey }) => {
             onChange={(e) => setEndDate(e.target.value)}
             className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
           />
-          <a
-            href={api.exportCsvUrl(startDate, endDate)}
+          <button
+            type="button"
+            onClick={() => api.downloadCsv(startDate, endDate)}
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-4 w-4" />
             CSV
-          </a>
+          </button>
           <button
             onClick={() => window.print()}
             className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800"
