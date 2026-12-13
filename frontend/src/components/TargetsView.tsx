@@ -65,27 +65,44 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
   const [mobileUrl, setMobileUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
-  // Body Profile state (Age, Height, Weight)
-  const [age, setAge] = useState<number>(28);
-  const [heightCm, setHeightCm] = useState<number>(170);
-  const [weightKg, setWeightKg] = useState<number>(70);
+  // Body Profile state (Age, Height, Weight) stored as strings for unconstrained typing
+  const [ageInput, setAgeInput] = useState<string>('0');
+  const [heightInput, setHeightInput] = useState<string>('0');
+  const [weightInput, setWeightInput] = useState<string>('0');
   const [sex, setSex] = useState<SexType>('unspecified');
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>('light');
   const [goalType, setGoalType] = useState<GoalType>('minimum');
   const [profileConfigured, setProfileConfigured] = useState(false);
   const [calcPreview, setCalcPreview] = useState<ProfileTargetCalculation | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [budgetDrafts, setBudgetDrafts] = useState<Record<string, string>>({});
 
   const nativeMode = isNativeOfflineMode();
+
+  const syncBudgetDrafts = (tgt: DailyTarget) => {
+    setBudgetDrafts({
+      calories: String(tgt.calories),
+      protein_g: String(tgt.protein_g),
+      carbs_g: String(tgt.carbs_g),
+      fat_g: String(tgt.fat_g),
+      saturated_fat_g: String(tgt.saturated_fat_g),
+      fiber_g: String(tgt.fiber_g),
+      sugar_g: String(tgt.sugar_g),
+      sodium_mg: String(tgt.sodium_mg),
+      water_ml: String(tgt.water_ml),
+    });
+  };
 
   useEffect(() => {
     Promise.all([api.getTargets(), api.getProfile()])
       .then(([tgt, prof]) => {
         setTarget(tgt);
+        syncBudgetDrafts(tgt);
         setProfileConfigured(prof.is_configured);
-        if (prof.profile.age) setAge(prof.profile.age);
-        if (prof.profile.height_cm) setHeightCm(prof.profile.height_cm);
-        if (prof.profile.weight_kg) setWeightKg(prof.profile.weight_kg);
+        setAgeInput(prof.profile.age ? String(prof.profile.age) : '0');
+        setHeightInput(prof.profile.height_cm ? String(prof.profile.height_cm) : '0');
+        setWeightInput(prof.profile.weight_kg ? String(prof.profile.weight_kg) : '0');
         if (prof.profile.sex) setSex(prof.profile.sex);
         if (prof.profile.activity_level) setActivityLevel(prof.profile.activity_level);
         if (prof.profile.goal_type) setGoalType(prof.profile.goal_type);
@@ -103,17 +120,36 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
     }
   }, [nativeMode]);
 
+  const parsedAge = Number(ageInput);
+  const parsedHeight = Number(heightInput);
+  const parsedWeight = Number(weightInput);
+  const isProfileValid =
+    ageInput.trim() !== '' &&
+    heightInput.trim() !== '' &&
+    weightInput.trim() !== '' &&
+    Number.isFinite(parsedAge) &&
+    Number.isFinite(parsedHeight) &&
+    Number.isFinite(parsedWeight) &&
+    parsedAge >= 10 &&
+    parsedAge <= 110 &&
+    parsedHeight >= 80 &&
+    parsedHeight <= 250 &&
+    parsedWeight >= 20 &&
+    parsedWeight <= 350;
+
   // Live preview of minimum target whenever Age, Height, Weight, Sex, Activity, or Goal changes
   useEffect(() => {
-    if (age < 10 || age > 110 || heightCm < 80 || heightCm > 250 || weightKg < 20 || weightKg > 350) {
+    if (!isProfileValid) {
+      setCalcPreview(null);
       return;
     }
+    setProfileError(null);
     const timer = setTimeout(() => {
       api
         .previewProfile({
-          age,
-          height_cm: heightCm,
-          weight_kg: weightKg,
+          age: parsedAge,
+          height_cm: parsedHeight,
+          weight_kg: parsedWeight,
           sex,
           activity_level: activityLevel,
           goal_type: goalType,
@@ -122,7 +158,7 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
         .catch(() => {});
     }, 150);
     return () => clearTimeout(timer);
-  }, [age, heightCm, weightKg, sex, activityLevel, goalType]);
+  }, [isProfileValid, parsedAge, parsedHeight, parsedWeight, sex, activityLevel, goalType]);
 
   if (!target) {
     return <div className="py-12 text-center text-sm text-slate-400">Loading profile &amp; targets...</div>;
@@ -130,13 +166,18 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
 
   const handleSaveProfileAndApply = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isProfileValid) {
+      setProfileError('Please enter Age (10–110), Height (80–250 cm), and Weight (20–350 kg).');
+      return;
+    }
     setSavingProfile(true);
     setSavedMsg(null);
+    setProfileError(null);
     try {
       const res = await api.saveProfile({
-        age,
-        height_cm: heightCm,
-        weight_kg: weightKg,
+        age: parsedAge,
+        height_cm: parsedHeight,
+        weight_kg: parsedWeight,
         sex,
         activity_level: activityLevel,
         goal_type: goalType,
@@ -144,9 +185,12 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
       });
       setProfileConfigured(true);
       if (res.calculation) setCalcPreview(res.calculation);
-      if (res.applied_target) setTarget(res.applied_target);
+      if (res.applied_target) {
+        setTarget(res.applied_target);
+        syncBudgetDrafts(res.applied_target);
+      }
       setSavedMsg(
-        `Saved Body Profile (Age ${age}, ${heightCm} cm, ${weightKg} kg) & applied ${
+        `Saved Body Profile (Age ${parsedAge}, ${parsedHeight} cm, ${parsedWeight} kg) & applied ${
           res.applied_target?.calories.toFixed(0) || ''
         } kcal minimum target!`
       );
@@ -159,6 +203,7 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
   const handleApplyPreset = async (presetName: string) => {
     const updated = await api.applyTargetPreset(presetName);
     setTarget(updated);
+    syncBudgetDrafts(updated);
     setSavedMsg(`Applied "${presetName}" preset.`);
     onUpdated();
   };
@@ -181,6 +226,7 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
         water_ml: target.water_ml,
       });
       setTarget(updated);
+      syncBudgetDrafts(updated);
       setSavedMsg('Daily nutrition budgets saved!');
       onUpdated();
     } finally {
@@ -231,16 +277,31 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
               Enter your age, height, and weight to compute a safe minimum daily nutrition target matching all three factors.
             </p>
           </div>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-              profileConfigured
-                ? 'bg-emerald-100 text-emerald-800'
-                : 'bg-amber-100 text-amber-800'
-            }`}
-          >
-            <UserCheck className="h-3.5 w-3.5" />
-            {profileConfigured ? 'Profile Saved' : 'Setup Recommended'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAgeInput('0');
+                setHeightInput('0');
+                setWeightInput('0');
+                setCalcPreview(null);
+                setProfileError(null);
+              }}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            >
+              Reset to 0
+            </button>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+                profileConfigured
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              {profileConfigured ? 'Profile Saved' : 'Setup Recommended'}
+            </span>
+          </div>
         </div>
 
         {/* Inputs Grid */}
@@ -249,11 +310,18 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
             <label className="text-xs font-semibold text-slate-700">Age (years) *</label>
             <input
               type="number"
-              min={10}
+              inputMode="numeric"
+              min={0}
               max={110}
-              required
-              value={age}
-              onChange={(e) => setAge(Math.max(10, Math.min(110, Number(e.target.value) || 10)))}
+              step="1"
+              value={ageInput}
+              onFocus={(e) => {
+                if (e.target.value === '0') e.target.select();
+              }}
+              onBlur={() => {
+                if (ageInput.trim() === '') setAgeInput('0');
+              }}
+              onChange={(e) => setAgeInput(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
             />
           </div>
@@ -265,12 +333,18 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
             </label>
             <input
               type="number"
-              min={80}
+              inputMode="decimal"
+              min={0}
               max={250}
-              step="0.5"
-              required
-              value={heightCm}
-              onChange={(e) => setHeightCm(Math.max(80, Math.min(250, Number(e.target.value) || 80)))}
+              step="any"
+              value={heightInput}
+              onFocus={(e) => {
+                if (e.target.value === '0') e.target.select();
+              }}
+              onBlur={() => {
+                if (heightInput.trim() === '') setHeightInput('0');
+              }}
+              onChange={(e) => setHeightInput(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
             />
           </div>
@@ -282,12 +356,18 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
             </label>
             <input
               type="number"
-              min={20}
+              inputMode="decimal"
+              min={0}
               max={350}
-              step="0.1"
-              required
-              value={weightKg}
-              onChange={(e) => setWeightKg(Math.max(20, Math.min(350, Number(e.target.value) || 20)))}
+              step="any"
+              value={weightInput}
+              onFocus={(e) => {
+                if (e.target.value === '0') e.target.select();
+              }}
+              onBlur={() => {
+                if (weightInput.trim() === '') setWeightInput('0');
+              }}
+              onChange={(e) => setWeightInput(e.target.value)}
               className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
             />
           </div>
@@ -336,8 +416,14 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
           </div>
         </div>
 
+        {profileError && (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-medium text-rose-700">
+            {profileError}
+          </div>
+        )}
+
         {/* Live Diagrammatical Target Breakdown */}
-        {calcPreview && (
+        {calcPreview ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left: BMI Gauge + Explanation + Macro Minimums */}
             <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 lg:col-span-7">
@@ -356,7 +442,7 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
                   </div>
                 </div>
                 <div className="text-right text-xs text-slate-600">
-                  Healthy range for {heightCm} cm:{' '}
+                  Healthy range for {parsedHeight} cm:{' '}
                   <strong className="text-slate-900">
                     {calcPreview.healthy_weight_min_kg}–{calcPreview.healthy_weight_max_kg} kg
                   </strong>
@@ -456,6 +542,11 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
               </button>
             </div>
           </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-center text-xs text-slate-500">
+            Enter your exact <strong>Age (10–110)</strong>, <strong>Height (80–250 cm)</strong>, and{' '}
+            <strong>Weight (20–350 kg)</strong> above to calculate your BMI and daily nutrition targets.
+          </div>
         )}
       </form>
 
@@ -524,16 +615,36 @@ export const TargetsView: React.FC<Props> = ({ onUpdated }) => {
               </div>
               <input
                 type="number"
+                inputMode="decimal"
                 min="0"
-                step="1"
-                value={target[field as keyof DailyTarget] as number}
-                onChange={(e) =>
-                  setTarget({
-                    ...target,
-                    preset_name: 'Custom',
-                    [field]: Number(e.target.value) || 0,
-                  })
-                }
+                step="any"
+                value={budgetDrafts[field] ?? String(target[field as keyof DailyTarget] ?? 0)}
+                onFocus={(e) => {
+                  if (e.target.value === '0') e.target.select();
+                }}
+                onBlur={() => {
+                  const raw = budgetDrafts[field];
+                  if (raw === undefined || raw.trim() === '') {
+                    setBudgetDrafts((prev) => ({ ...prev, [field]: '0' }));
+                    setTarget({
+                      ...target,
+                      preset_name: 'Custom',
+                      [field]: 0,
+                    });
+                  }
+                }}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setBudgetDrafts((prev) => ({ ...prev, [field]: val }));
+                  const num = Number(val);
+                  if (val.trim() !== '' && Number.isFinite(num) && num >= 0) {
+                    setTarget({
+                      ...target,
+                      preset_name: 'Custom',
+                      [field]: num,
+                    });
+                  }
+                }}
                 className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900"
               />
             </div>
