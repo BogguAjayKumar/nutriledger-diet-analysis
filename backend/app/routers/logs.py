@@ -3,7 +3,7 @@
 from datetime import date
 from pathlib import Path
 import uuid
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 from ..database import UPLOADS_DIR, get_db
 from ..models import FoodItem, MealLog, WaterLog, WeightLog
@@ -13,6 +13,7 @@ from ..schemas import (
     MealLogUpdate,
     MealParseRequest,
     ParsedMealCandidate,
+    PhotoIdentifyResponse,
     WaterLogCreate,
     WaterLogOut,
     WeightLogCreate,
@@ -26,6 +27,7 @@ from ..services.nutrition import (
     round1,
     scale_nutrients,
 )
+from ..services.photo_id import identify_food_photo
 
 router = APIRouter(prefix="/api", tags=["Meal, Water & Weight Logs"])
 
@@ -213,6 +215,36 @@ async def upload_meal_photo(file: UploadFile = File(...)):
     dest = UPLOADS_DIR / filename
     dest.write_bytes(content)
     return {"photo_url": f"/uploads/{filename}"}
+
+
+@router.post("/logs/identify-photo", response_model=PhotoIdentifyResponse)
+async def identify_meal_photo(
+    file: UploadFile = File(...),
+    hint: str = Form(default=""),
+    vision_provider: str = Form(default="auto"),
+    api_key: str = Form(default=""),
+    db: Session = Depends(get_db),
+):
+    ext = Path(file.filename or ".jpg").suffix.lower() or ".jpg"
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Unsupported image format. Use JPG, PNG, WEBP, or GIF.")
+    content = await file.read()
+    if len(content) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image exceeds 8 MB limit.")
+    filename = f"{uuid.uuid4().hex}{ext}"
+    dest = UPLOADS_DIR / filename
+    dest.write_bytes(content)
+    photo_url = f"/uploads/{filename}"
+    foods = db.query(FoodItem).all()
+    return await identify_food_photo(
+        image_bytes=content,
+        filename=file.filename or filename,
+        photo_url=photo_url,
+        foods=foods,
+        hint=hint,
+        vision_provider=vision_provider,
+        api_key=api_key,
+    )
 
 
 @router.get("/water", response_model=list[WaterLogOut])

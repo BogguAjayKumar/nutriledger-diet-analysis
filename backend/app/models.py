@@ -132,3 +132,16 @@ class DailyTarget(Base):
     sodium_mg: Mapped[float] = mapped_column(Float, nullable=False, default=2300.0)
     water_ml: Mapped[int] = mapped_column(Integer, nullable=False, default=2750)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sex: Mapped[str] = mapped_column(String(20), nullable=False, default="unspecified")
+    activity_level: Mapped[str] = mapped_column(String(20), nullable=False, default="light")
+    goal_type: Mapped[str] = mapped_column(String(20), nullable=False, default="minimum")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

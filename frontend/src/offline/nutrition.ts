@@ -4,6 +4,8 @@ import type {
   NutrientProfile,
   OpenFoodFactsItem,
   ParsedMealCandidate,
+  ProfileTargetCalculation,
+  UserProfileInput,
 } from '../types';
 
 const FOOD_GROUP_KEYWORDS: Record<string, string[]> = {
@@ -575,4 +577,97 @@ export async function searchOpenFoodFactsWeb(query: string, limit = 15): Promise
   } catch {
     return [];
   }
+}
+
+const ACTIVITY_MULTIPLIERS: Record<string, number> = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+};
+
+export function calculateTargetsFromProfile(input: UserProfileInput): ProfileTargetCalculation {
+  const { age, height_cm, weight_kg, sex, activity_level, goal_type } = input;
+  const heightM = Math.max(height_cm / 100, 0.8);
+  const bmi = round1(weight_kg / (heightM * heightM));
+  const bmi_category =
+    bmi < 18.5
+      ? 'Underweight'
+      : bmi < 25.0
+        ? 'Healthy Weight'
+        : bmi < 30.0
+          ? 'Overweight'
+          : 'Obese';
+
+  const healthy_weight_min_kg = round1(18.5 * heightM * heightM);
+  const healthy_weight_max_kg = round1(24.9 * heightM * heightM);
+
+  const sexOffset = sex === 'male' ? 5 : sex === 'female' ? -161 : -78;
+  const bmr = Math.max(Math.round(10 * weight_kg + 6.25 * height_cm - 5 * age + sexOffset), 900);
+  const mult = ACTIVITY_MULTIPLIERS[activity_level] ?? 1.375;
+  const tdee = Math.round(bmr * mult);
+
+  let safeFloor = sex === 'male' ? 1400 : sex === 'female' ? 1200 : 1300;
+  if (age < 18) safeFloor = Math.max(safeFloor, 1500);
+
+  const minimum_calories =
+    bmi < 18.5 ? Math.max(safeFloor, tdee) : Math.max(safeFloor, Math.min(tdee, Math.max(bmr, tdee - 400)));
+
+  let targetCalories = minimum_calories;
+  let presetName = 'Personal Minimum';
+  if (goal_type === 'maintenance') {
+    targetCalories = Math.max(safeFloor, tdee);
+    presetName = 'Personal Maintenance';
+  } else if (goal_type === 'muscle_gain') {
+    targetCalories = Math.max(safeFloor, tdee + 300);
+    presetName = 'Personal Muscle Gain';
+  }
+
+  const refWeight =
+    bmi > 27.0
+      ? Math.min(weight_kg, healthy_weight_max_kg + 0.25 * (weight_kg - healthy_weight_max_kg))
+      : weight_kg;
+
+  let proteinFactor = goal_type === 'muscle_gain' ? 1.45 : goal_type === 'minimum' ? 1.15 : 1.0;
+  if (age >= 50) proteinFactor = Math.max(proteinFactor, 1.15);
+  const protein_g = Math.round(Math.max(45, refWeight * proteinFactor));
+
+  const fat_g = Math.round(Math.max(40, (targetCalories * 0.28) / 9));
+  const saturated_fat_g = Math.round(Math.max(12, (targetCalories * 0.09) / 9));
+  const remainingCal = Math.max(targetCalories - protein_g * 4 - fat_g * 9, 360);
+  const carbs_g = Math.round(Math.max(90, remainingCal / 4));
+
+  let baseFiber = sex === 'male' ? 30 : sex === 'female' ? 25 : 28;
+  if (age >= 50) baseFiber = Math.max(22, baseFiber - 2);
+  const fiber_g = Math.round(Math.max(baseFiber, (targetCalories / 1000) * 14));
+  const sugar_g = Math.round(Math.min(50, Math.max(22, (targetCalories * 0.08) / 4)));
+  const sodium_mg = age >= 51 ? 2000 : 2300;
+  const water_ml = Math.round(Math.max(1800, Math.min(4200, weight_kg * 35)) / 50) * 50;
+
+  return {
+    bmi,
+    bmi_category,
+    healthy_weight_min_kg,
+    healthy_weight_max_kg,
+    bmr_calories: bmr,
+    tdee_calories: tdee,
+    minimum_calories,
+    recommended_target: {
+      preset_name: presetName,
+      calories: targetCalories,
+      protein_g,
+      carbs_g,
+      fat_g,
+      saturated_fat_g,
+      fiber_g,
+      sugar_g,
+      sodium_mg,
+      water_ml,
+    },
+    explanation: [
+      `Age (${age} yrs), Height (${height_cm.toFixed(0)} cm), and Weight (${weight_kg.toFixed(1)} kg) give a BMI of ${bmi} (${bmi_category}; healthy range ${healthy_weight_min_kg}–${healthy_weight_max_kg} kg).`,
+      `Resting BMR is ${bmr} kcal/day and estimated daily maintenance (TDEE) is ${tdee} kcal/day.`,
+      `Minimum safe target matching all 3 factors is ${minimum_calories} kcal/day, with at least ${protein_g}g protein, ${fiber_g}g fiber, and ${water_ml} ml water.`,
+    ],
+  };
 }

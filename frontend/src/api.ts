@@ -10,8 +10,12 @@ import type {
   MealSlot,
   OpenFoodFactsItem,
   ParsedMealCandidate,
+  PhotoIdentifyResponse,
+  ProfileTargetCalculation,
   SavedMeal,
   SourceTag,
+  UserProfileInput,
+  UserProfileResponse,
   WeightLog,
 } from './types';
 
@@ -308,4 +312,45 @@ export const api = {
     isNativeOfflineMode()
       ? offlineApi.clearAllLogs()
       : request('/api/admin/clear-logs', { method: 'POST' }),
+
+  identifyPhoto: async (
+    file: File,
+    hint = '',
+    visionProvider = 'auto',
+    apiKey = ''
+  ): Promise<PhotoIdentifyResponse> => {
+    if (isNativeOfflineMode()) {
+      return offlineApi.identifyPhoto(file, hint, visionProvider, apiKey);
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('hint', hint);
+    fd.append('vision_provider', visionProvider);
+    fd.append('api_key', apiKey);
+    return request<PhotoIdentifyResponse>('/api/logs/identify-photo', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+
+  getProfile: () =>
+    isNativeOfflineMode()
+      ? offlineApi.getProfile()
+      : request<UserProfileResponse>('/api/profile'),
+
+  previewProfile: (payload: UserProfileInput) =>
+    isNativeOfflineMode()
+      ? offlineApi.previewProfile(payload)
+      : request<ProfileTargetCalculation>('/api/profile/preview', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }),
+
+  saveProfile: (payload: UserProfileInput) =>
+    isNativeOfflineMode()
+      ? offlineApi.saveProfile(payload)
+      : request<UserProfileResponse>('/api/profile', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        }),
 };

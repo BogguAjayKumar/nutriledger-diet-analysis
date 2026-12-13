@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Camera, Clock, Layers, Search, Sparkles, Trash2, Utensils, UtensilsCrossed, X } from 'lucide-react';
+import { Camera, Clock, Layers, ScanEye, Search, Sparkles, Trash2, Utensils, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../api';
 import { CustomFoodMixBuilder } from './CustomFoodMixBuilder';
+import { PhotoIdentifyPanel } from './PhotoIdentifyPanel';
 import type { FoodItem, MealLog, MealSlot, ParsedMealCandidate, SavedMeal, SourceTag } from '../types';
 
 interface Props {
@@ -12,7 +13,7 @@ interface Props {
   onSaved: () => void;
 }
 
-type ModalTab = 'library' | 'mix' | 'smart' | 'combos' | 'manual';
+type ModalTab = 'photo' | 'library' | 'mix' | 'smart' | 'combos' | 'manual';
 
 const MEAL_SLOTS: MealSlot[] = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
 const SOURCE_TAGS: SourceTag[] = ['Homemade', 'Eating Out', 'Packaged'];
@@ -416,6 +417,7 @@ export const QuickLogModal: React.FC<Props> = ({
           <div className="flex flex-wrap border-b border-slate-200 px-6">
             {[
               { id: 'smart', label: 'Type Your Meal', icon: Sparkles },
+              { id: 'photo', label: 'Photo Scan', icon: ScanEye },
               { id: 'mix', label: 'Custom Food Mix', icon: UtensilsCrossed },
               { id: 'library', label: 'Pick Food', icon: Search },
               { id: 'combos', label: 'Saved Combos', icon: Layers },
@@ -448,6 +450,18 @@ export const QuickLogModal: React.FC<Props> = ({
             <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {error}
             </div>
+          )}
+
+          {tab === 'photo' && !editingLog && (
+            <PhotoIdentifyPanel
+              selectedDate={logDate}
+              mealSlot={mealSlot}
+              sourceTag={sourceTag}
+              onLogged={() => {
+                onSaved();
+                onClose();
+              }}
+            />
           )}
 
           {tab === 'mix' && !editingLog && (

@@ -192,3 +192,67 @@ export interface AnalyticsReport {
   top_fat_foods: TopFoodContributor[];
   insights: BudgetAlert[];
 }
+
+export type SexType = 'unspecified' | 'male' | 'female';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
+export type GoalType = 'minimum' | 'maintenance' | 'muscle_gain';
+
+export interface UserProfileInput {
+  age: number;
+  height_cm: number;
+  weight_kg: number;
+  sex: SexType;
+  activity_level: ActivityLevel;
+  goal_type: GoalType;
+  apply_target?: boolean;
+}
+
+export interface UserProfile {
+  id: number;
+  age: number | null;
+  height_cm: number | null;
+  weight_kg: number | null;
+  sex: SexType;
+  activity_level: ActivityLevel;
+  goal_type: GoalType;
+  updated_at: string;
+}
+
+export interface ProfileTargetCalculation {
+  bmi: number;
+  bmi_category: string;
+  healthy_weight_min_kg: number;
+  healthy_weight_max_kg: number;
+  bmr_calories: number;
+  tdee_calories: number;
+  minimum_calories: number;
+  recommended_target: Omit<DailyTarget, 'id' | 'updated_at'>;
+  explanation: string[];
+}
+
+export interface UserProfileResponse {
+  profile: UserProfile;
+  is_configured: boolean;
+  calculation: ProfileTargetCalculation | null;
+  applied_target: DailyTarget | null;
+}
+
+export interface PhotoFoodCandidate extends NutrientProfile {
+  matched_food_id: number | null;
+  food_name: string;
+  category: string;
+  region: string;
+  servings: number;
+  serving_unit: string;
+  confidence_score: number;
+  match_reason: string;
+  food_outcome: string | null;
+}
+
+export interface PhotoIdentifyResponse {
+  photo_url: string;
+  method: 'gemini_vision' | 'openai_vision' | 'local_visual';
+  visual_summary: string;
+  detected_tags: string[];
+  candidates: PhotoFoodCandidate[];
+}

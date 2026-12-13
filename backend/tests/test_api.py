@@ -194,3 +194,72 @@ def test_saved_meal_logging_targets_dashboard_and_reports(client: TestClient):
     assert csv_res.status_code == 200
     assert "text/csv" in csv_res.headers["content-type"]
     assert "Calories (kcal)" in csv_res.text
+
+
+def test_body_profile_minimum_target_and_photo_identification(client: TestClient):
+    # Initially unconfigured
+    prof_initial = client.get("/api/profile")
+    assert prof_initial.status_code == 200
+    assert prof_initial.json()["is_configured"] is False
+
+    # Preview calculation from Age, Height, Weight
+    preview = client.post(
+        "/api/profile/preview",
+        json={
+            "age": 30,
+            "height_cm": 175.0,
+            "weight_kg": 76.0,
+            "sex": "male",
+            "activity_level": "moderate",
+            "goal_type": "minimum",
+        },
+    )
+    assert preview.status_code == 200
+    p_data = preview.json()
+    assert p_data["bmi"] == pytest.approx(24.8, abs=0.2)
+    assert p_data["bmr_calories"] > 1600
+    assert p_data["tdee_calories"] > p_data["bmr_calories"]
+    assert p_data["minimum_calories"] >= p_data["bmr_calories"]
+    assert p_data["recommended_target"]["calories"] == p_data["minimum_calories"]
+    assert p_data["recommended_target"]["water_ml"] >= 2500
+
+    # Save profile & auto-apply to daily target
+    saved_prof = client.put(
+        "/api/profile",
+        json={
+            "age": 30,
+            "height_cm": 175.0,
+            "weight_kg": 76.0,
+            "sex": "male",
+            "activity_level": "moderate",
+            "goal_type": "minimum",
+            "apply_target": True,
+        },
+    )
+    assert saved_prof.status_code == 200
+    sp_data = saved_prof.json()
+    assert sp_data["is_configured"] is True
+    assert sp_data["applied_target"]["calories"] == p_data["minimum_calories"]
+    assert sp_data["applied_target"]["preset_name"] == "Personal Minimum"
+
+    # Food photo identification using a generated PNG image
+    import pymupdf
+
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 32, 32), False)
+    pix.set_rect(pix.irect, (210, 95, 45))  # Warm curry orange-red plate tone
+    png_bytes = pix.tobytes("png")
+
+    ident = client.post(
+        "/api/logs/identify-photo",
+        files={"file": ("butter_chicken_plate.png", png_bytes, "image/png")},
+        data={"hint": "2 roti with butter chicken", "vision_provider": "local"},
+    )
+    assert ident.status_code == 200
+    id_data = ident.json()
+    assert id_data["method"] == "local_visual"
+    assert id_data["photo_url"].startswith("/uploads/")
+    assert len(id_data["detected_tags"]) >= 1
+    assert len(id_data["candidates"]) >= 2
+    cand_names = [c["food_name"] for c in id_data["candidates"]]
+    assert "Butter Chicken" in cand_names
+    assert "Whole Wheat Roti (Chapati)" in cand_names

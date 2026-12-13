@@ -355,3 +355,77 @@ class AnalyticsReport(BaseModel):
     top_calorie_foods: list[TopFoodContributor]
     top_fat_foods: list[TopFoodContributor]
     insights: list[BudgetAlert]
+
+
+SexType = Literal["unspecified", "male", "female"]
+ActivityLevel = Literal["sedentary", "light", "moderate", "active"]
+GoalType = Literal["minimum", "maintenance", "muscle_gain"]
+
+
+class UserProfileInput(BaseModel):
+    age: int = Field(ge=10, le=110)
+    height_cm: float = Field(ge=80, le=250)
+    weight_kg: float = Field(ge=20, le=350)
+    sex: SexType = "unspecified"
+    activity_level: ActivityLevel = "light"
+    goal_type: GoalType = "minimum"
+    apply_target: bool = True
+
+
+class UserProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    age: int | None = None
+    height_cm: float | None = None
+    weight_kg: float | None = None
+    sex: str = "unspecified"
+    activity_level: str = "light"
+    goal_type: str = "minimum"
+    updated_at: datetime
+
+
+class ProfileTargetCalculation(BaseModel):
+    bmi: float
+    bmi_category: str
+    healthy_weight_min_kg: float
+    healthy_weight_max_kg: float
+    bmr_calories: float
+    tdee_calories: float
+    minimum_calories: float
+    recommended_target: DailyTargetUpdate
+    explanation: list[str]
+
+
+class UserProfileResponse(BaseModel):
+    profile: UserProfileOut
+    is_configured: bool
+    calculation: ProfileTargetCalculation | None = None
+    applied_target: DailyTargetOut | None = None
+
+
+class PhotoFoodCandidate(BaseModel):
+    matched_food_id: int | None = None
+    food_name: str
+    category: str
+    region: str = "Everyday"
+    servings: float = 1.0
+    serving_unit: str = "serving"
+    calories: float
+    protein_g: float
+    carbs_g: float
+    fat_g: float
+    saturated_fat_g: float = 0.0
+    fiber_g: float = 0.0
+    sugar_g: float = 0.0
+    sodium_mg: float = 0.0
+    confidence_score: int = Field(ge=0, le=100)
+    match_reason: str
+    food_outcome: str | None = None
+
+
+class PhotoIdentifyResponse(BaseModel):
+    photo_url: str
+    method: Literal["gemini_vision", "openai_vision", "local_visual"]
+    visual_summary: str
+    detected_tags: list[str]
+    candidates: list[PhotoFoodCandidate]

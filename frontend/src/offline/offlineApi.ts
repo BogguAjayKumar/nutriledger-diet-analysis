@@ -9,15 +9,21 @@ import type {
   MealSlot,
   OpenFoodFactsItem,
   ParsedMealCandidate,
+  PhotoIdentifyResponse,
+  ProfileTargetCalculation,
   SavedMeal,
   SavedMealItem,
   SourceTag,
+  UserProfile,
+  UserProfileInput,
+  UserProfileResponse,
   WeightLog,
 } from '../types';
 import { buildAnalyticsReport, buildDashboardSummary, buildLogsCsv } from './analytics';
 import {
   autoCategorizeFoodGroup,
   autoGenerateTags,
+  calculateTargetsFromProfile,
   estimateCustomFood,
   generateFoodOutcome,
   parseMealText,
@@ -26,6 +32,7 @@ import {
   scaleNutrients,
   searchOpenFoodFactsWeb,
 } from './nutrition';
+import { identifyFoodPhotoOffline } from './photoId';
 import {
   computeSavedMealTotals,
   fileToCompressedDataUrl,
@@ -514,5 +521,102 @@ export const offlineApi = {
     state.weightLogs = [];
     await persistState(state);
     return { status: 'cleared' };
+  },
+
+  async identifyPhoto(
+    file: File,
+    hint = '',
+    _visionProvider = 'auto',
+    _apiKey = ''
+  ): Promise<PhotoIdentifyResponse> {
+    const state = await getOfflineState();
+    const dataUrl = await fileToCompressedDataUrl(file);
+    return identifyFoodPhotoOffline({
+      dataUrl,
+      filename: file.name || 'meal.jpg',
+      foods: state.foods,
+      hint,
+    });
+  },
+
+  async getProfile(): Promise<UserProfileResponse> {
+    const state = await getOfflineState();
+    const profile: UserProfile = state.profile || {
+      id: 1,
+      age: null,
+      height_cm: null,
+      weight_kg: null,
+      sex: 'unspecified',
+      activity_level: 'light',
+      goal_type: 'minimum',
+      updated_at: new Date().toISOString(),
+    };
+    const is_configured = Boolean(profile.age && profile.height_cm && profile.weight_kg);
+    const calculation =
+      is_configured && profile.age && profile.height_cm && profile.weight_kg
+        ? calculateTargetsFromProfile({
+            age: profile.age,
+            height_cm: profile.height_cm,
+            weight_kg: profile.weight_kg,
+            sex: profile.sex,
+            activity_level: profile.activity_level,
+            goal_type: profile.goal_type,
+          })
+        : null;
+    return {
+      profile,
+      is_configured,
+      calculation,
+      applied_target: state.target,
+    };
+  },
+
+  async previewProfile(input: UserProfileInput): Promise<ProfileTargetCalculation> {
+    return calculateTargetsFromProfile(input);
+  },
+
+  async saveProfile(input: UserProfileInput): Promise<UserProfileResponse> {
+    const state = await getOfflineState();
+    const profile: UserProfile = {
+      id: 1,
+      age: input.age,
+      height_cm: input.height_cm,
+      weight_kg: input.weight_kg,
+      sex: input.sex,
+      activity_level: input.activity_level,
+      goal_type: input.goal_type,
+      updated_at: new Date().toISOString(),
+    };
+    state.profile = profile;
+
+    const today = todayLocalISO();
+    const existingWt = state.weightLogs.find((w) => w.log_date === today);
+    if (existingWt) {
+      existingWt.weight_kg = input.weight_kg;
+    } else {
+      state.weightLogs.push({
+        id: state.nextId++,
+        log_date: today,
+        weight_kg: input.weight_kg,
+        notes: 'From body profile',
+        created_at: new Date().toISOString(),
+      });
+    }
+
+    const calculation = calculateTargetsFromProfile(input);
+    if (input.apply_target !== false) {
+      state.target = {
+        ...state.target,
+        ...calculation.recommended_target,
+        updated_at: new Date().toISOString(),
+      };
+    }
+    await persistState(state);
+    return {
+      profile,
+      is_configured: true,
+      calculation,
+      applied_target: state.target,
+    };
   },
 };

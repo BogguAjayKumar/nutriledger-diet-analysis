@@ -1,4 +1,15 @@
-import type { DailyTarget, FoodItem, MealLog, MealSlot, NutrientProfile, SavedMeal, SavedMealItem, SourceTag, WeightLog } from '../types';
+import type {
+  DailyTarget,
+  FoodItem,
+  MealLog,
+  MealSlot,
+  NutrientProfile,
+  SavedMeal,
+  SavedMealItem,
+  SourceTag,
+  UserProfile,
+  WeightLog,
+} from '../types';
 import type { StoredWaterLog } from './analytics';
 import { round1, scaleNutrients } from './nutrition';
 
@@ -56,6 +67,7 @@ export interface OfflineState {
   waterLogs: StoredWaterLog[];
   weightLogs: WeightLog[];
   target: DailyTarget;
+  profile?: UserProfile;
   nextId: number;
 }
 

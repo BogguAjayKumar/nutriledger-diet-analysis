@@ -6,7 +6,14 @@ import sqlite3
 import httpx
 from ..database import DATA_DIR
 from ..models import FoodItem
-from ..schemas import FoodEstimateResponse, NutrientProfile, OpenFoodFactsItem, ParsedMealCandidate
+from ..schemas import (
+    DailyTargetUpdate,
+    FoodEstimateResponse,
+    NutrientProfile,
+    OpenFoodFactsItem,
+    ParsedMealCandidate,
+    ProfileTargetCalculation,
+)
 
 OFF_LOCAL_DB_PATH = DATA_DIR / "openfoodfacts_local.db"
 
@@ -704,3 +711,118 @@ async def search_open_food_facts(query: str, limit: int = 12) -> list[OpenFoodFa
             )
         )
     return results
+
+
+ACTIVITY_MULTIPLIERS: dict[str, float] = {
+    "sedentary": 1.2,
+    "light": 1.375,
+    "moderate": 1.55,
+    "active": 1.725,
+}
+
+
+def calculate_targets_from_profile(
+    age: int,
+    height_cm: float,
+    weight_kg: float,
+    sex: str = "unspecified",
+    activity_level: str = "light",
+    goal_type: str = "minimum",
+) -> ProfileTargetCalculation:
+    """Calculate BMI, BMR, TDEE, and minimum safe daily targets matching age, height, and weight."""
+    height_m = max(height_cm / 100.0, 0.8)
+    bmi = round1(weight_kg / (height_m * height_m))
+    if bmi < 18.5:
+        bmi_category = "Underweight"
+    elif bmi < 25.0:
+        bmi_category = "Healthy Weight"
+    elif bmi < 30.0:
+        bmi_category = "Overweight"
+    else:
+        bmi_category = "Obese"
+
+    healthy_min_kg = round1(18.5 * (height_m * height_m))
+    healthy_max_kg = round1(24.9 * (height_m * height_m))
+
+    # Mifflin-St Jeor equation directly integrates weight, height, and age
+    sex_offset = 5 if sex == "male" else (-161 if sex == "female" else -78)
+    bmr = round((10.0 * weight_kg) + (6.25 * height_cm) - (5.0 * age) + sex_offset)
+    bmr = max(bmr, 900)
+
+    mult = ACTIVITY_MULTIPLIERS.get(activity_level, 1.375)
+    tdee = round(bmr * mult)
+
+    safe_floor = 1400 if sex == "male" else (1200 if sex == "female" else 1300)
+    if age < 18:
+        safe_floor = max(safe_floor, 1500)
+
+    # Minimum safe daily target matching all three factors (never starves below BMR/safe floor;
+    # for underweight users, minimum target is at least TDEE so they don't lose needed mass).
+    if bmi < 18.5:
+        minimum_calories = float(max(safe_floor, tdee))
+    else:
+        minimum_calories = float(max(safe_floor, min(tdee, max(bmr, tdee - 400))))
+
+    if goal_type == "maintenance":
+        target_calories = float(max(safe_floor, tdee))
+        preset_label = "Personal Maintenance"
+    elif goal_type == "muscle_gain":
+        target_calories = float(max(safe_floor, tdee + 300))
+        preset_label = "Personal Muscle Gain"
+    else:
+        target_calories = minimum_calories
+        preset_label = "Personal Minimum"
+
+    # Reference weight prevents inflated protein for high BMI while honoring weight + age
+    ref_weight = (
+        min(weight_kg, healthy_max_kg + 0.25 * (weight_kg - healthy_max_kg))
+        if bmi > 27.0
+        else weight_kg
+    )
+    protein_factor = 1.45 if goal_type == "muscle_gain" else (1.15 if goal_type == "minimum" else 1.0)
+    if age >= 50:
+        protein_factor = max(protein_factor, 1.15)  # Higher protein floor for adults 50+
+    protein_g = round(max(45.0, ref_weight * protein_factor))
+
+    fat_g = round(max(40.0, (target_calories * 0.28) / 9.0))
+    sat_fat_g = round(max(12.0, (target_calories * 0.09) / 9.0))
+    remaining_cal = max(target_calories - (protein_g * 4.0) - (fat_g * 9.0), 360.0)
+    carbs_g = round(max(90.0, remaining_cal / 4.0))
+
+    base_fiber = 30.0 if sex == "male" else (25.0 if sex == "female" else 28.0)
+    if age >= 50:
+        base_fiber = max(22.0, base_fiber - 2.0)
+    fiber_g = round(max(base_fiber, (target_calories / 1000.0) * 14.0))
+
+    sugar_g = round(min(50.0, max(22.0, (target_calories * 0.08) / 4.0)))
+    sodium_mg = 2000.0 if age >= 51 else 2300.0
+    water_ml = int(round(max(1800.0, min(4200.0, weight_kg * 35.0)) / 50.0) * 50)
+
+    explanation = [
+        f"Age ({age} yrs), Height ({height_cm:.0f} cm), and Weight ({weight_kg:.1f} kg) give a BMI of {bmi} ({bmi_category}; healthy range {healthy_min_kg}–{healthy_max_kg} kg).",
+        f"Resting BMR is {bmr} kcal/day and estimated daily maintenance (TDEE) is {tdee} kcal/day.",
+        f"Minimum safe target matching all 3 factors is {minimum_calories:.0f} kcal/day, with at least {protein_g}g protein, {fiber_g}g fiber, and {water_ml} ml water.",
+    ]
+
+    return ProfileTargetCalculation(
+        bmi=bmi,
+        bmi_category=bmi_category,
+        healthy_weight_min_kg=healthy_min_kg,
+        healthy_weight_max_kg=healthy_max_kg,
+        bmr_calories=float(bmr),
+        tdee_calories=float(tdee),
+        minimum_calories=minimum_calories,
+        recommended_target=DailyTargetUpdate(
+            preset_name=preset_label,
+            calories=target_calories,
+            protein_g=float(protein_g),
+            carbs_g=float(carbs_g),
+            fat_g=float(fat_g),
+            saturated_fat_g=float(sat_fat_g),
+            fiber_g=float(fiber_g),
+            sugar_g=float(sugar_g),
+            sodium_mg=float(sodium_mg),
+            water_ml=water_ml,
+        ),
+        explanation=explanation,
+    )
