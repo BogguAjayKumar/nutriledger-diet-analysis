@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import { api, todayISO } from '../api';
+import { DateInput } from './DateInput';
+import { formatDateDMY } from '../utils/dateFormat';
 import type { MealLog } from '../types';
 
 interface Props {
@@ -133,16 +135,16 @@ export const MealLedgerView: React.FC<Props> = ({
             className="w-full rounded-lg border border-slate-200 py-1.5 pr-3 pl-9 text-sm"
           />
         </div>
-        <input
-          type="date"
+        <DateInput
+          ariaLabel="Filter start date"
           value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
+          onChange={setStartDate}
           className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
         />
-        <input
-          type="date"
+        <DateInput
+          ariaLabel="Filter end date"
           value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
+          onChange={setEndDate}
           className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm"
         />
         <select
@@ -216,7 +218,7 @@ export const MealLedgerView: React.FC<Props> = ({
                 logs.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50/80">
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <div className="font-medium text-slate-800">{log.log_date}</div>
+                      <div className="font-medium text-slate-800">{formatDateDMY(log.log_date)}</div>
                       <div className="text-xs text-slate-500">{log.meal_slot}</div>
                     </td>
                     <td className="px-4 py-3">

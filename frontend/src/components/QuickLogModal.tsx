@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Camera, Clock, Layers, ScanEye, Search, Sparkles, Trash2, Utensils, UtensilsCrossed, X } from 'lucide-react';
 import { api } from '../api';
 import { CustomFoodMixBuilder } from './CustomFoodMixBuilder';
+import { DateInput } from './DateInput';
 import { PhotoIdentifyPanel } from './PhotoIdentifyPanel';
 import type { FoodItem, MealLog, MealSlot, ParsedMealCandidate, SavedMeal, SourceTag } from '../types';
 
@@ -375,10 +376,10 @@ export const QuickLogModal: React.FC<Props> = ({
         <div className="grid grid-cols-1 gap-3 border-b border-slate-100 bg-slate-50 px-6 py-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">Date</label>
-            <input
-              type="date"
+            <DateInput
+              ariaLabel="Meal date"
               value={logDate}
-              onChange={(e) => setLogDate(e.target.value)}
+              onChange={setLogDate}
               className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm"
             />
           </div>

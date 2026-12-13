@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { CustomFoodMixBuilder } from './CustomFoodMixBuilder';
+import { DateInput } from './DateInput';
 import { PhotoIdentifyPanel } from './PhotoIdentifyPanel';
+import { formatDateDMY } from '../utils/dateFormat';
 import type {
   FoodItem,
   MealSlot,
@@ -150,7 +152,7 @@ export const LogMealView: React.FC<Props> = ({
       const totalCal = parsedItems.reduce((s, x) => s + x.calories, 0).toFixed(0);
       setSmartText('');
       setParsedItems([]);
-      notifySuccess(`Added ${parsedItems.length} item(s) (+${totalCal} kcal) to ${selectedDate}.`);
+      notifySuccess(`Added ${parsedItems.length} item(s) (+${totalCal} kcal) to ${formatDateDMY(selectedDate)}.`);
     } finally {
       setSaving(false);
     }
@@ -203,10 +205,10 @@ export const LogMealView: React.FC<Props> = ({
       {/* Shared Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
+          <DateInput
+            ariaLabel="Meal log date"
             value={selectedDate}
-            onChange={(e) => onDateChange(e.target.value)}
+            onChange={onDateChange}
             className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700"
           />
           <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-medium">

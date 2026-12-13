@@ -454,9 +454,11 @@ def export_logs_csv(db: Session, start_date: str, end_date: str) -> str:
         ]
     )
     for l in logs:
+        parts = l.log_date.split("-")
+        formatted_date = f"{parts[2]}/{parts[1]}/{parts[0]}" if len(parts) == 3 else l.log_date
         writer.writerow(
             [
-                l.log_date,
+                formatted_date,
                 l.meal_slot,
                 l.food_name,
                 l.servings,

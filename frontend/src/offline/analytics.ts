@@ -14,6 +14,7 @@ import type {
   WeightLog,
 } from '../types';
 import { round1 } from './nutrition';
+import { formatDateDMY } from '../utils/dateFormat';
 
 export interface StoredWaterLog {
   id: number;
@@ -408,7 +409,7 @@ export function buildLogsCsv(logs: MealLog[], startDate: string, endDate: string
   for (const l of rows) {
     lines.push(
       [
-        l.log_date, l.meal_slot, l.food_name, l.servings, l.serving_unit, l.source_tag,
+        formatDateDMY(l.log_date), l.meal_slot, l.food_name, l.servings, l.serving_unit, l.source_tag,
         l.food_group, l.tags.join(','), round1(l.calories), round1(l.protein_g),
         round1(l.carbs_g), round1(l.fat_g), round1(l.saturated_fat_g), round1(l.fiber_g),
         round1(l.sugar_g), round1(l.sodium_mg), l.notes || '',

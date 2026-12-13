@@ -23,6 +23,8 @@ import {
   YAxis,
 } from 'recharts';
 import { api, todayISO } from '../api';
+import { DateInput } from './DateInput';
+import { formatDateDMY, formatDateShortDM } from '../utils/dateFormat';
 import type { AnalyticsReport, DailyTarget } from '../types';
 
 interface Props {
@@ -145,16 +147,16 @@ export const AnalyticsView: React.FC<Props> = ({ refreshKey }) => {
               </button>
             ))}
           </div>
-          <input
-            type="date"
+          <DateInput
+            ariaLabel="Report start date"
             value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            onChange={setStartDate}
             className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
           />
-          <input
-            type="date"
+          <DateInput
+            ariaLabel="Report end date"
             value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            onChange={setEndDate}
             className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
           />
           <button
@@ -269,9 +271,9 @@ export const AnalyticsView: React.FC<Props> = ({ refreshKey }) => {
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={report.daily_series}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="log_date" tickFormatter={(v) => v.slice(5)} fontSize={11} />
+                  <XAxis dataKey="log_date" tickFormatter={formatDateShortDM} fontSize={11} />
                   <YAxis fontSize={11} />
-                  <Tooltip />
+                  <Tooltip labelFormatter={(v) => formatDateDMY(String(v))} />
                   <Legend />
                   <Area
                     type="monotone"
@@ -302,9 +304,9 @@ export const AnalyticsView: React.FC<Props> = ({ refreshKey }) => {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stackedMacroSeries}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="log_date" tickFormatter={(v) => v.slice(5)} fontSize={11} />
+                  <XAxis dataKey="log_date" tickFormatter={formatDateShortDM} fontSize={11} />
                   <YAxis fontSize={11} />
-                  <Tooltip />
+                  <Tooltip labelFormatter={(v) => formatDateDMY(String(v))} />
                   <Legend />
                   <Bar dataKey="protein_kcal" stackId="m" name="Protein kcal" fill="#10b981" />
                   <Bar dataKey="carbs_kcal" stackId="m" name="Carbs kcal" fill="#3b82f6" />
@@ -322,10 +324,10 @@ export const AnalyticsView: React.FC<Props> = ({ refreshKey }) => {
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={report.daily_series}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="log_date" tickFormatter={(v) => v.slice(5)} fontSize={11} />
+                  <XAxis dataKey="log_date" tickFormatter={formatDateShortDM} fontSize={11} />
                   <YAxis yAxisId="left" fontSize={11} />
                   <YAxis yAxisId="right" orientation="right" domain={['auto', 'auto']} fontSize={11} />
-                  <Tooltip />
+                  <Tooltip labelFormatter={(v) => formatDateDMY(String(v))} />
                   <Legend />
                   <Bar yAxisId="left" dataKey="water_ml" name="Water (ml)" fill="#38bdf8" radius={[4, 4, 0, 0]} />
                   {target && (

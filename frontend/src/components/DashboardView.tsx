@@ -25,6 +25,8 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../api';
+import { DateInput } from './DateInput';
+import { formatDateDMY } from '../utils/dateFormat';
 import type { BudgetProgress, DashboardSummary, MealLog } from '../types';
 
 interface Props {
@@ -208,10 +210,10 @@ export const DashboardView: React.FC<Props> = ({
       {/* Compact Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            type="date"
+          <DateInput
+            ariaLabel="Dashboard date"
             value={selectedDate}
-            onChange={(e) => onDateChange(e.target.value)}
+            onChange={onDateChange}
             className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-xs"
           />
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
@@ -357,7 +359,7 @@ export const DashboardView: React.FC<Props> = ({
           </div>
           {data.recent_logs.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">
-              No meals logged for {selectedDate} yet. Use <strong>Scan Food Photo</strong> or{' '}
+              No meals logged for {formatDateDMY(selectedDate)} yet. Use <strong>Scan Food Photo</strong> or{' '}
               <strong>Log Meal</strong> above.
             </div>
           ) : (
